@@ -12,6 +12,8 @@ LOG=DATA/"logs"; LOG.mkdir(exist_ok=True)
 OUT=DATA/"Prontos"; OUT.mkdir(exist_ok=True)
 CREATE=getattr(subprocess,"CREATE_NO_WINDOW",0)
 events=queue.Queue()
+positions={}
+
 jobs={}
 root=tk.Tk(); root.title("N1 STUDIO | Central de producao"); root.geometry("900x650")
 root.configure(bg="#171717")
@@ -30,16 +32,23 @@ def launch(name,args,cwd=BASE,heavy=False):
  if heavy and any(v[2] for v in jobs.values()): return messagebox.showwarning("N1","Aguarde a tarefa pesada atual.")
  try:
   f=(LOG/(name+"-"+str(time.time_ns())+".log")).open("w",encoding="utf-8")
-  p=subprocess.Popen(args,cwd=str(cwd),stdout=f,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,creationflags=CREATE)
+  p=subprocess.Popen(args,cwd=str(cwd),stdout=f,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,creationflags=CREATE,env={**os.environ,"PYTHONUTF8":"1","PYTHONIOENCODING":"utf-8"})
+  positions[name]=0
   jobs[name]=(p,f,heavy,Path(f.name)); status.set(name+" em execucao"); log_line(name+" iniciado. Log: "+f.name)
  except Exception as e: messagebox.showerror("N1",str(e))
 def tick():
  for name,(p,f,heavy,path) in list(jobs.items()):
+  try:
+   with path.open("r",encoding="utf-8",errors="replace") as reader:
+    reader.seek(positions.get(name,0))
+    chunk=reader.read()
+    positions[name]=reader.tell()
+   if chunk: log_line(chunk.rstrip())
+  except OSError: pass
   rc=p.poll()
   if rc is not None:
    f.close(); del jobs[name]; log_line(name+" terminou: codigo "+str(rc)); status.set(name+(" concluido" if rc==0 else " falhou"))
-   try: log_line(path.read_text(encoding="utf-8",errors="replace")[-2500:])
-   except OSError: pass
+   positions.pop(name,None)
  while not events.empty(): log_line(events.get())
  active.set("Ativos: "+(", ".join(jobs) or "nenhum"))
  root.after(1000,tick)
@@ -83,7 +92,7 @@ def close():
   messagebox.showwarning("N1","Encerre os servicos pela central antes de fechar.")
  else: root.destroy()
 tk.Label(root,text="N1 STUDIO",font=("Segoe UI",28,"bold"),bg="#171717",fg="#B5E66B").pack(anchor="w",padx=22,pady=(18,0))
-tk.Label(root,text="Central local | sem creditos por renderizacao",bg="#171717",fg="#ddd").pack(anchor="w",padx=24)
+tk.Label(root,text="Central local V2 | logs em tempo real",bg="#171717",fg="#ddd").pack(anchor="w",padx=24)
 panel=ttk.Frame(root,padding=15); panel.pack(fill="x",padx=20,pady=12)
 for row,(label,var) in enumerate([("Video bruto",video),("Referencia (integracao pendente)",reference)]):
  ttk.Label(panel,text=label).grid(row=row,column=0,sticky="w")
