@@ -1,0 +1,103 @@
+"""Central N1: painel local, sem API paga. Python 3.12 + Tk."""
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
+from pathlib import Path
+import subprocess, sys, shutil, os, time, json, threading, queue
+HOME=Path.home()
+BASE=Path(__file__).resolve().parent
+HF=HOME/"Downloads"/"N1_HYPERFRAMES"
+DATA=HOME/"Downloads"/"N1_STUDIO_LOCAL"
+DATA.mkdir(parents=True,exist_ok=True)
+LOG=DATA/"logs"; LOG.mkdir(exist_ok=True)
+OUT=DATA/"Prontos"; OUT.mkdir(exist_ok=True)
+CREATE=getattr(subprocess,"CREATE_NO_WINDOW",0)
+events=queue.Queue()
+jobs={}
+root=tk.Tk(); root.title("N1 STUDIO | Central de producao"); root.geometry("900x650")
+root.configure(bg="#171717")
+style=ttk.Style(); style.theme_use("clam")
+style.configure("TButton",padding=9)
+video=tk.StringVar(); reference=tk.StringVar(); status=tk.StringVar(value="Pronto para diagnostico")
+def pick(var):
+ f=filedialog.askopenfilename(filetypes=[("Video","*.mp4 *.mov *.mkv *.webm"),("Todos","*.*")])
+ if f: var.set(f)
+def open_folder(p):
+ os.startfile(str(p))
+def log_line(s):
+ console.configure(state="normal"); console.insert("end",s+"\n"); console.see("end"); console.configure(state="disabled")
+def launch(name,args,cwd=BASE,heavy=False):
+ if name in jobs: return messagebox.showinfo("N1","Servico ja iniciado.")
+ if heavy and any(v[2] for v in jobs.values()): return messagebox.showwarning("N1","Aguarde a tarefa pesada atual.")
+ try:
+  f=(LOG/(name+"-"+str(time.time_ns())+".log")).open("w",encoding="utf-8")
+  p=subprocess.Popen(args,cwd=str(cwd),stdout=f,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,creationflags=CREATE)
+  jobs[name]=(p,f,heavy,Path(f.name)); status.set(name+" em execucao"); log_line(name+" iniciado. Log: "+f.name)
+ except Exception as e: messagebox.showerror("N1",str(e))
+def tick():
+ for name,(p,f,heavy,path) in list(jobs.items()):
+  rc=p.poll()
+  if rc is not None:
+   f.close(); del jobs[name]; log_line(name+" terminou: codigo "+str(rc)); status.set(name+(" concluido" if rc==0 else " falhou"))
+   try: log_line(path.read_text(encoding="utf-8",errors="replace")[-2500:])
+   except OSError: pass
+ while not events.empty(): log_line(events.get())
+ active.set("Ativos: "+(", ".join(jobs) or "nenhum"))
+ root.after(1000,tick)
+def diagnose():
+ def work():
+  events.put("Espaco livre Downloads: %.1f GB"%(shutil.disk_usage(DATA).free/1024**3))
+  for x in ("ffmpeg","ffprobe","node","npx","gh","codex"):
+   events.put(x+": "+str(shutil.which(x) or "nao localizado"))
+  for m in ("faster_whisper","cv2","fontTools"):
+   import importlib.util
+   events.put(m+": "+("OK" if importlib.util.find_spec(m) else "ausente"))
+  for x in ("editor_n1_v14.py","autopilot_n1.py","retorno_n1.py","ponte_codex_n1.py"):
+   events.put(x+": "+("OK" if (BASE/x).is_file() else "ausente"))
+  events.put("HyperFrames: "+("pasta encontrada" if HF.is_dir() else "ausente"))
+ threading.Thread(target=work,daemon=True).start()
+def edit():
+ src=Path(video.get())
+ if not src.is_file(): return messagebox.showwarning("N1","Selecione o video bruto.")
+ if reference.get(): return messagebox.showwarning("N1","Motor V14 ainda nao aplica referencia. Limpe o campo para testar a edicao basica.")
+ if shutil.disk_usage(DATA).free<3*1024**3: return messagebox.showwarning("N1","Libere pelo menos 3 GB antes do teste.")
+ engine=BASE/"editor_n1_v14.py"
+ if not engine.is_file(): return messagebox.showerror("N1","Motor V14 ausente. Execute na pasta ponte-windows do projeto.")
+ target=OUT/(src.stem+"_"+str(time.time_ns())+".mp4")
+ launch("Edicao V14",[sys.executable,"-u",str(engine),str(src),str(target)],heavy=True)
+def transcript():
+ src=Path(video.get())
+ if not src.is_file(): return messagebox.showwarning("N1","Selecione um video.")
+ launch("Transcricao",[sys.executable,"-u",str(BASE/"transcrever_central_n1.py"),str(src),str(DATA)],heavy=True)
+def autopilot():
+ launch("AUTOPILOT",[sys.executable,"-u",str(BASE/"autopilot_n1.py")],heavy=True)
+def stop():
+ names=list(jobs)
+ if not names: return
+ if not messagebox.askyesno("N1","Encerrar os processos iniciados por esta central? Edicoes em andamento podem ficar incompletas."): return
+ for name in names:
+  p=jobs[name][0]
+  if os.name=="nt": subprocess.run(["taskkill","/PID",str(p.pid),"/T","/F"],capture_output=True,creationflags=CREATE)
+  else: p.terminate()
+def close():
+ if jobs:
+  messagebox.showwarning("N1","Encerre os servicos pela central antes de fechar.")
+ else: root.destroy()
+tk.Label(root,text="N1 STUDIO",font=("Segoe UI",28,"bold"),bg="#171717",fg="#B5E66B").pack(anchor="w",padx=22,pady=(18,0))
+tk.Label(root,text="Central local | sem creditos por renderizacao",bg="#171717",fg="#ddd").pack(anchor="w",padx=24)
+panel=ttk.Frame(root,padding=15); panel.pack(fill="x",padx=20,pady=12)
+for row,(label,var) in enumerate([("Video bruto",video),("Referencia (integracao pendente)",reference)]):
+ ttk.Label(panel,text=label).grid(row=row,column=0,sticky="w")
+ ttk.Entry(panel,textvariable=var).grid(row=row,column=1,sticky="ew",padx=8,pady=5)
+ ttk.Button(panel,text="Selecionar",command=lambda v=var:pick(v)).grid(row=row,column=2)
+panel.columnconfigure(1,weight=1)
+bar=ttk.Frame(root); bar.pack(fill="x",padx=20)
+for text,fn in [("Diagnostico",diagnose),("Transcrever",transcript),("Editar V14",edit),("Autopilot",autopilot),("Prontos",lambda:open_folder(OUT)),("Logs",lambda:open_folder(LOG)),("Parar",stop)]:
+ ttk.Button(bar,text=text,command=fn).pack(side="left",padx=2)
+active=tk.StringVar(value="Ativos: nenhum")
+tk.Label(root,textvariable=active,bg="#171717",fg="#B5E66B").pack(anchor="w",padx=22,pady=8)
+tk.Label(root,textvariable=status,bg="#171717",fg="white").pack(anchor="w",padx=22)
+console=tk.Text(root,bg="#222",fg="#eee",font=("Consolas",10),state="disabled",wrap="word")
+console.pack(fill="both",expand=True,padx=20,pady=12)
+root.protocol("WM_DELETE_WINDOW",close)
+root.after(1000,tick)
+root.mainloop()
