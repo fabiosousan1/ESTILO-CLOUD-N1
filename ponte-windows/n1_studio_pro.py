@@ -29,28 +29,10 @@ def main():
   subprocess.run([sys.executable,"-u",str(BASE/"transcrever_central_n1.py"),str(src),str(DATA)],check=True)
   tr=max((x for x in folder.glob("*.json") if x.name.startswith(src.stem+"_")),key=lambda x:x.stat().st_mtime)
  else:print("1/4 Transcricao confirmada pelo usuario",flush=True)
- print("2/4 Preparacao das camadas",flush=True)
- subject=None
- if not a.no_depth:
-  x=pixels(src)
-  for f in sorted((HF/"N1_V8_PREVIEWS").glob("*/subject.webm"),key=lambda p:p.stat().st_mtime,reverse=True):
-   try:
-    y=pixels(f.parent/"source.mp4")
-    if x and len(x)==len(y) and sum(abs(i-j) for i,j in zip(x,y))/len(x)<=9 and alpha_ok(f):subject=f;break
-   except Exception:continue
-  if subject is None:
-   try:
-    d=HF/"N1_V8_PREVIEWS"/str(time.time_ns());d.mkdir(parents=True)
-    sample=d/"source.mp4";candidate=d/"subject.webm"
-    subprocess.run(["ffmpeg","-nostdin","-n","-i",str(src),"-t","4","-vf","scale=540:960:force_original_aspect_ratio=decrease,pad=540:960:(ow-iw)/2:(oh-ih)/2,setsar=1","-an","-c:v","libx264","-threads","2","-preset","fast",str(sample)],check=True)
-    subprocess.run([str(cli),"remove-background",str(sample),"-o",str(candidate)],cwd=d,check=True,env={**os.environ,"HYPERFRAMES_NO_TELEMETRY":"1","DO_NOT_TRACK":"1"})
-    if alpha_ok(candidate):subject=candidate
-   except Exception as e:print("Camadas indisponiveis; continuando sem recorte:",e,flush=True)
- print("Camadas:",str(subject) if subject else "sem recorte",flush=True)
- print("3/4 Direcao por referencia e renderizacao",flush=True)
- args=[sys.executable,"-u",str(BASE/"hyperframes_pro_n1.py"),str(src),str(tr)]
- if subject:args.append(str(subject))
- args+=["--reference",str(ref)]
+ print("2/4 Planejamento visual e recorte seletivo",flush=True)
+ print("3/4 Composicao e renderizacao",flush=True)
+ args=[sys.executable,"-u",str(BASE/"hyperframes_visual_n1.py"),str(src),str(tr),"--reference",str(ref)]
+ if a.no_depth:args.append("--no-depth")
  subprocess.run(args,check=True)
  print("4/4 Validacao tecnica concluida pelo motor",flush=True)
 if __name__=="__main__":main()
