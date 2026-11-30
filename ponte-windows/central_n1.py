@@ -124,6 +124,26 @@ def hyperframes_v5():
   if not f: return
   tr=Path(f)
  launch("HyperFrames V5",[sys.executable,"-u",str(engine),str(src),str(tr)],heavy=True)
+def hyperframes_v6():
+ src=Path(video.get())
+ if not src.is_file(): return messagebox.showwarning("N1","Selecione o video bruto.")
+ if shutil.disk_usage(DATA).free<3*1024**3: return messagebox.showwarning("N1","Libere pelo menos 3 GB.")
+ engine=BASE/"hyperframes_v6_n1.py"
+ if not engine.is_file(): return messagebox.showerror("N1","Modulo HyperFrames ausente.")
+ if not (HF/"node_modules"/".bin"/"hyperframes.cmd").is_file(): return messagebox.showerror("N1","CLI HyperFrames local ausente.")
+ folder=DATA/"Transcricoes"
+ candidates=sorted((p for p in folder.glob("*.json") if p.name.startswith(src.stem+"_")),key=lambda p:p.stat().st_mtime,reverse=True)
+ if candidates and messagebox.askyesno("N1","Usar a transcricao salva deste mesmo video?"):
+  tr=candidates[0]
+ else:
+  f=filedialog.askopenfilename(initialdir=str(folder if folder.exists() else DATA),title="Selecione a transcricao JSON deste video",filetypes=[("JSON","*.json")])
+  if not f: return
+  tr=Path(f)
+ launch("HyperFrames V6",[sys.executable,"-u",str(engine),str(src),str(tr)],heavy=True)
+def open_v6():
+ folder=HF/"N1_V6_PREVIEWS"
+ if folder.is_dir(): open_folder(folder)
+ else: messagebox.showinfo("N1","Gere a previa V6 primeiro.")
 def open_v5():
  folder=HF/"N1_V5_PREVIEWS"
  if folder.is_dir(): open_folder(folder)
@@ -151,7 +171,7 @@ def close():
   messagebox.showwarning("N1","Encerre os servicos pela central antes de fechar.")
  else: root.destroy()
 tk.Label(root,text="N1 STUDIO",font=("Segoe UI",28,"bold"),bg="#171717",fg="#B5E66B").pack(anchor="w",padx=22,pady=(18,0))
-tk.Label(root,text="Central local V5 | HyperFrames preview",bg="#171717",fg="#ddd").pack(anchor="w",padx=24)
+tk.Label(root,text="Central local V6 | HyperFrames preview",bg="#171717",fg="#ddd").pack(anchor="w",padx=24)
 panel=ttk.Frame(root,padding=15); panel.pack(fill="x",padx=20,pady=12)
 for row,(label,var) in enumerate([("Video bruto",video),("Referencia (cores e ritmo)",reference)]):
  ttk.Label(panel,text=label).grid(row=row,column=0,sticky="w")
@@ -166,6 +186,9 @@ ttk.Button(bar2,text="HYPERFRAMES V4 (8s)",command=hyperframes_preview).pack(sid
 ttk.Button(bar2,text="Abrir previa V4",command=open_hf).pack(side="left",padx=2)
 ttk.Button(bar2,text="HYPERFRAMES V5 (12s)",command=hyperframes_v5).pack(side="left",padx=2)
 ttk.Button(bar2,text="Abrir previa V5",command=open_v5).pack(side="left",padx=2)
+bar3=ttk.Frame(root); bar3.pack(fill="x",padx=20,pady=5)
+ttk.Button(bar3,text="HYPERFRAMES V6 (42s)",command=hyperframes_v6).pack(side="left",padx=2)
+ttk.Button(bar3,text="Abrir previa V6",command=open_v6).pack(side="left",padx=2)
 active=tk.StringVar(value="Ativos: nenhum")
 tk.Label(root,textvariable=active,bg="#171717",fg="#B5E66B").pack(anchor="w",padx=22,pady=8)
 tk.Label(root,textvariable=status,bg="#171717",fg="white").pack(anchor="w",padx=22)
