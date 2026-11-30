@@ -2,6 +2,7 @@
 import argparse,html,json,subprocess,time,shutil,math
 from pathlib import Path
 from remaker_pro_n1 import reference_style
+from pixabay_n1 import asset
 def run(args,**kw):return subprocess.run(args,check=True,**kw)
 def duration(p):return float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=nw=1:nk=1",str(p)],text=True))
 def alpha_ok(p):
@@ -57,7 +58,16 @@ def main():
    except Exception as ex:print("Recorte indisponivel; cena em tela cheia:",ex,flush=True)
   sc["recorte"]=bool(subject)
   ident=f"scene{n}"
-  clips.append(f'<div id="{ident}" class="clip scene" data-start="{st:.3f}" data-duration="{length:.3f}" data-track-index="1"><div class="orb"></div><div class="art">{art(kind)}</div></div>')
+  visual=art(kind)
+  try:
+   meta=asset(kind)
+   if meta:
+    photo=project/f"pixabay{n}.jpg";shutil.copy2(meta["file"],photo)
+    visual=f'<img class="stock" src="{photo.name}">'
+    sc["pixabay"]=meta
+    print("Pixabay:",meta["query"],meta["source"],flush=True)
+  except Exception as ex:print("Pixabay indisponivel; usando ilustracao local:",type(ex).__name__,flush=True)
+  clips.append(f'<div id="{ident}" class="clip scene" data-start="{st:.3f}" data-duration="{length:.3f}" data-track-index="1"><div class="orb"></div><div class="art">{visual}</div></div>')
   if subject:clips.append(f'<video id="person{n}" class="clip person" data-start="{st:.3f}" data-duration="{length:.3f}" data-track-index="2" src="{subject.name}" muted playsinline></video>')
   entries.append({"id":ident,"start":st,"end":en})
  words=[w for s in segments for w in s.get("palavras",[]) if w.get("inicio") is not None and w.get("fim") is not None and str(w.get("texto","")).strip()]
@@ -66,7 +76,7 @@ def main():
   if en<=st:continue
   text=" ".join(html.escape(str(w["texto"]).strip()) for w in g)
   clips.append(f'<div id="cap{i}" class="clip caption" data-start="{st:.3f}" data-duration="{en-st:.3f}" data-track-index="3">{text}</div>')
- doc="""<!doctype html><html><head><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:#101322;font-family:Arial,sans-serif}#main{position:relative;width:1080px;height:1920px;overflow:hidden}video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.scene{position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse at 25% 30%,#45306b,BASE 65%);overflow:hidden;perspective:1200px}.orb{position:absolute;width:900px;height:900px;left:90px;top:180px;border-radius:50%;border:3px solid #bc9cff35;box-shadow:0 0 160px #9354ff44,inset 0 0 100px #458add33}.art{position:absolute;left:100px;top:160px;width:880px;height:880px;filter:drop-shadow(0 20px 35px #0008)}.person{z-index:2;transform:scale(.78);transform-origin:center bottom;filter:drop-shadow(0 0 14px #b68fff44)}.caption{z-index:5;position:absolute;left:60px;right:60px;bottom:230px;text-align:center;color:white;font-weight:900;font-size:76px;line-height:1.05;text-shadow:0 5px 12px #000;-webkit-text-stroke:1px #171717;overflow-wrap:anywhere}</style></head><body><div id="main" data-composition-id="main" data-width="1080" data-height="1920" data-duration="DURATION"><video id="presenter" class="clip" data-start="0" data-duration="DURATION" data-track-index="0" src="source.mp4" playsinline></video>CLIPS</div><script>const scenes=ENTRIES;let now=0;function apply(t){for(const s of scenes){const e=document.getElementById(s.id),u=Math.max(0,Math.min(1,(t-s.start)/(s.end-s.start)));e.querySelector('.art').style.transform='translateY('+(-20*Math.sin(u*Math.PI))+'px) rotateY('+(-18+36*u)+'deg) scale('+(0.9+0.15*u)+')';e.querySelector('.orb').style.transform='scale('+(1+.12*u)+')';}}window.__timelines=window.__timelines||{};window.__timelines.main={seek(t){now=Number(t)||0;apply(now);return this},time(t){return t===undefined?now:this.seek(t)},totalTime(t){return this.time(t)},duration(){return DURATION},totalDuration(){return DURATION},pause(){return this},paused(){return true}};apply(0);</script></body></html>"""
+ doc="""<!doctype html><html><head><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:#101322;font-family:Arial,sans-serif}#main{position:relative;width:1080px;height:1920px;overflow:hidden}video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.scene{position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse at 25% 30%,#45306b,BASE 65%);overflow:hidden;perspective:1200px}.orb{position:absolute;width:900px;height:900px;left:90px;top:180px;border-radius:50%;border:3px solid #bc9cff35;box-shadow:0 0 160px #9354ff44,inset 0 0 100px #458add33}.art{position:absolute;left:100px;top:160px;width:880px;height:880px;filter:drop-shadow(0 20px 35px #0008)}.stock{width:100%;height:100%;object-fit:cover;border-radius:40px;box-shadow:0 25px 80px #0008}.person{z-index:2;transform:scale(.78);transform-origin:center bottom;filter:drop-shadow(0 0 14px #b68fff44)}.caption{z-index:5;position:absolute;left:60px;right:60px;bottom:230px;text-align:center;color:white;font-weight:900;font-size:76px;line-height:1.05;text-shadow:0 5px 12px #000;-webkit-text-stroke:1px #171717;overflow-wrap:anywhere}</style></head><body><div id="main" data-composition-id="main" data-width="1080" data-height="1920" data-duration="DURATION"><video id="presenter" class="clip" data-start="0" data-duration="DURATION" data-track-index="0" src="source.mp4" playsinline></video>CLIPS</div><script>const scenes=ENTRIES;let now=0;function apply(t){for(const s of scenes){const e=document.getElementById(s.id),u=Math.max(0,Math.min(1,(t-s.start)/(s.end-s.start)));e.querySelector('.art').style.transform='translateY('+(-20*Math.sin(u*Math.PI))+'px) rotateY('+(-18+36*u)+'deg) scale('+(0.9+0.15*u)+')';e.querySelector('.orb').style.transform='scale('+(1+.12*u)+')';}}window.__timelines=window.__timelines||{};window.__timelines.main={seek(t){now=Number(t)||0;apply(now);return this},time(t){return t===undefined?now:this.seek(t)},totalTime(t){return this.time(t)},duration(){return DURATION},totalDuration(){return DURATION},pause(){return this},paused(){return true}};apply(0);</script></body></html>"""
  doc=doc.replace("BASE","#"+style["fundo"]).replace("DURATION",str(d)).replace("CLIPS","".join(clips)).replace("ENTRIES",json.dumps(entries))
  (project/"index.html").write_text(doc,encoding="utf-8");(project/"direcao.json").write_text(json.dumps(scenes,ensure_ascii=False,indent=2),encoding="utf-8")
  run([str(cli),"render","-o","N1_VISUAL_RENDER.mp4"],cwd=project)
