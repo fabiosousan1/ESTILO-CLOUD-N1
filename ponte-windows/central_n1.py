@@ -15,7 +15,7 @@ events=queue.Queue()
 positions={}
 
 jobs={}
-root=tk.Tk(); root.title("N1 STUDIO | Central de producao"); root.geometry("900x650")
+root=tk.Tk(); root.title("N1 STUDIO | Central de producao"); root.geometry("1050x700")
 root.configure(bg="#171717")
 style=ttk.Style(); style.theme_use("clam")
 style.configure("TButton",padding=9)
@@ -60,7 +60,7 @@ def diagnose():
   for m in ("faster_whisper","cv2","fontTools"):
    import importlib.util
    events.put(m+": "+("OK" if importlib.util.find_spec(m) else "ausente"))
-  for x in ("editor_n1_v14.py","autopilot_n1.py","retorno_n1.py","ponte_codex_n1.py","remaker_pro_n1.py"):
+  for x in ("editor_n1_v14.py","autopilot_n1.py","retorno_n1.py","ponte_codex_n1.py","remaker_pro_n1.py","hyperframes_preview_n1.py"):
    events.put(x+": "+("OK" if (BASE/x).is_file() else "ausente"))
   events.put("HyperFrames: "+("pasta encontrada" if HF.is_dir() else "ausente"))
  threading.Thread(target=work,daemon=True).start()
@@ -92,6 +92,26 @@ def remaker():
   tr=Path(f)
  target=OUT/(src.stem+"_REMAKER_"+str(time.time_ns())+".mp4")
  launch("REMAKER beta",[sys.executable,"-u",str(engine),str(src),str(ref),str(tr),str(target)],heavy=True)
+def hyperframes_preview():
+ src=Path(video.get())
+ if not src.is_file(): return messagebox.showwarning("N1","Selecione o video bruto.")
+ if shutil.disk_usage(DATA).free<3*1024**3: return messagebox.showwarning("N1","Libere pelo menos 3 GB.")
+ engine=BASE/"hyperframes_preview_n1.py"
+ if not engine.is_file(): return messagebox.showerror("N1","Modulo HyperFrames ausente.")
+ if not (HF/"node_modules"/".bin"/"hyperframes.cmd").is_file(): return messagebox.showerror("N1","CLI HyperFrames local ausente.")
+ folder=DATA/"Transcricoes"
+ candidates=sorted((p for p in folder.glob("*.json") if p.name.startswith(src.stem+"_")),key=lambda p:p.stat().st_mtime,reverse=True)
+ if candidates and messagebox.askyesno("N1","Usar a transcricao salva deste mesmo video?"):
+  tr=candidates[0]
+ else:
+  f=filedialog.askopenfilename(initialdir=str(folder if folder.exists() else DATA),title="Selecione a transcricao JSON deste video",filetypes=[("JSON","*.json")])
+  if not f: return
+  tr=Path(f)
+ launch("HyperFrames V4",[sys.executable,"-u",str(engine),str(src),str(tr)],heavy=True)
+def open_hf():
+ folder=HF/"N1_V4_PREVIEW"
+ if folder.is_dir(): open_folder(folder)
+ else: messagebox.showinfo("N1","Gere a previa V4 primeiro.")
 def transcript():
  src=Path(video.get())
  if not src.is_file(): return messagebox.showwarning("N1","Selecione um video.")
@@ -111,7 +131,7 @@ def close():
   messagebox.showwarning("N1","Encerre os servicos pela central antes de fechar.")
  else: root.destroy()
 tk.Label(root,text="N1 STUDIO",font=("Segoe UI",28,"bold"),bg="#171717",fg="#B5E66B").pack(anchor="w",padx=22,pady=(18,0))
-tk.Label(root,text="Central local V3 | REMAKER beta",bg="#171717",fg="#ddd").pack(anchor="w",padx=24)
+tk.Label(root,text="Central local V4 | HyperFrames preview",bg="#171717",fg="#ddd").pack(anchor="w",padx=24)
 panel=ttk.Frame(root,padding=15); panel.pack(fill="x",padx=20,pady=12)
 for row,(label,var) in enumerate([("Video bruto",video),("Referencia (cores e ritmo)",reference)]):
  ttk.Label(panel,text=label).grid(row=row,column=0,sticky="w")
@@ -121,6 +141,9 @@ panel.columnconfigure(1,weight=1)
 bar=ttk.Frame(root); bar.pack(fill="x",padx=20)
 for text,fn in [("Diagnostico",diagnose),("Transcrever",transcript),("REMAKER PRO beta",remaker),("Autopilot",autopilot),("Prontos",lambda:open_folder(OUT)),("Logs",lambda:open_folder(LOG)),("Parar",stop)]:
  ttk.Button(bar,text=text,command=fn).pack(side="left",padx=2)
+bar2=ttk.Frame(root); bar2.pack(fill="x",padx=20,pady=5)
+ttk.Button(bar2,text="HYPERFRAMES V4 (8s)",command=hyperframes_preview).pack(side="left",padx=2)
+ttk.Button(bar2,text="Abrir previa V4",command=open_hf).pack(side="left",padx=2)
 active=tk.StringVar(value="Ativos: nenhum")
 tk.Label(root,textvariable=active,bg="#171717",fg="#B5E66B").pack(anchor="w",padx=22,pady=8)
 tk.Label(root,textvariable=status,bg="#171717",fg="white").pack(anchor="w",padx=22)
