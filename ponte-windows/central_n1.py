@@ -156,6 +156,19 @@ def hyperframes_v7():
   if not f: return
   tr=Path(f)
  launch("HyperFrames V7",[sys.executable,"-u",str(engine),str(src),str(tr)],heavy=True)
+def layers_v8():
+ src=Path(video.get())
+ if not src.is_file(): return messagebox.showwarning("N1","Selecione o video bruto.")
+ if shutil.disk_usage(DATA).free<3*1024**3: return messagebox.showwarning("N1","Libere pelo menos 3 GB.")
+ engine=BASE/"hyperframes_v8_layers_n1.py"
+ if not engine.is_file(): return messagebox.showerror("N1","Modulo Smart Layers ausente.")
+ if not (HF/"node_modules"/".bin"/"hyperframes.cmd").is_file(): return messagebox.showerror("N1","CLI HyperFrames local ausente.")
+ if not messagebox.askyesno("N1","Testar recorte local de 4 segundos? A primeira execucao pode baixar o modelo gratuito."): return
+ launch("Smart Layers V8",[sys.executable,"-u",str(engine),str(src)],heavy=True)
+def open_v8():
+ folder=HF/"N1_V8_PREVIEWS"
+ if folder.is_dir(): open_folder(folder)
+ else: messagebox.showinfo("N1","Execute Smart Layers V8 primeiro.")
 def open_v7():
  folder=HF/"N1_V7_PREVIEWS"
  if folder.is_dir(): open_folder(folder)
@@ -191,7 +204,7 @@ def close():
   messagebox.showwarning("N1","Encerre os servicos pela central antes de fechar.")
  else: root.destroy()
 tk.Label(root,text="N1 STUDIO",font=("Segoe UI",28,"bold"),bg="#171717",fg="#B5E66B").pack(anchor="w",padx=22,pady=(18,0))
-tk.Label(root,text="Central local V7 | HyperFrames preview",bg="#171717",fg="#ddd").pack(anchor="w",padx=24)
+tk.Label(root,text="Central local V8 | Smart Layers",bg="#171717",fg="#ddd").pack(anchor="w",padx=24)
 panel=ttk.Frame(root,padding=15); panel.pack(fill="x",padx=20,pady=12)
 for row,(label,var) in enumerate([("Video bruto",video),("Referencia (cores e ritmo)",reference)]):
  ttk.Label(panel,text=label).grid(row=row,column=0,sticky="w")
@@ -211,6 +224,9 @@ ttk.Button(bar3,text="HYPERFRAMES V6 (42s)",command=hyperframes_v6).pack(side="l
 ttk.Button(bar3,text="Abrir previa V6",command=open_v6).pack(side="left",padx=2)
 ttk.Button(bar3,text="HYPERFRAMES V7 (70s)",command=hyperframes_v7).pack(side="left",padx=2)
 ttk.Button(bar3,text="Abrir previa V7",command=open_v7).pack(side="left",padx=2)
+bar4=ttk.Frame(root); bar4.pack(fill="x",padx=20,pady=5)
+ttk.Button(bar4,text="SMART LAYERS V8 (4s)",command=layers_v8).pack(side="left",padx=2)
+ttk.Button(bar4,text="Abrir previa V8",command=open_v8).pack(side="left",padx=2)
 active=tk.StringVar(value="Ativos: nenhum")
 tk.Label(root,textvariable=active,bg="#171717",fg="#B5E66B").pack(anchor="w",padx=22,pady=8)
 tk.Label(root,textvariable=status,bg="#171717",fg="white").pack(anchor="w",padx=22)
