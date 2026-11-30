@@ -7,7 +7,7 @@ BASE=Path(__file__).resolve().parent
 DATA=Path.home()/"Downloads"/"N1_STUDIO_LOCAL"
 HF=Path.home()/"Downloads"/"N1_HYPERFRAMES"
 LOG=DATA/"logs";LOG.mkdir(parents=True,exist_ok=True)
-root=tk.Tk();root.title("N1 STUDIO PRO 1.0");root.geometry("940x680");root.configure(bg="#171717")
+root=tk.Tk();root.title("N1 STUDIO PRO 2.0 Visual");root.geometry("940x680");root.configure(bg="#171717")
 video=tk.StringVar();ref=tk.StringVar();depth=tk.BooleanVar(value=True);status=tk.StringVar(value="Pronto")
 proc=None;reader=None;writer=None
 def pick(v):
@@ -56,17 +56,17 @@ def outputs():
  p=HF/"N1_PRO_PROJETOS";p.mkdir(parents=True,exist_ok=True);os.startfile(str(p))
 def diagnose():
  for x in ("ffmpeg","ffprobe","node"):log(x+": "+str(shutil.which(x) or "ausente")+"\n")
- for x in ("n1_studio_pro.py","hyperframes_pro_n1.py","remaker_pro_n1.py","transcrever_central_n1.py"):log(x+": "+("OK" if (BASE/x).is_file() else "ausente")+"\n")
+ for x in ("n1_studio_pro.py","hyperframes_visual_n1.py","remaker_pro_n1.py","transcrever_central_n1.py"):log(x+": "+("OK" if (BASE/x).is_file() else "ausente")+"\n")
  log("HyperFrames: "+("OK" if (HF/"node_modules"/".bin"/"hyperframes.cmd").is_file() else "ausente")+"\n")
  log("Espaco livre: %.1f GB\n"%(shutil.disk_usage(DATA).free/1024**3))
 tk.Label(root,text="N1 STUDIO PRO",font=("Segoe UI",28,"bold"),fg="#B5E66B",bg="#171717").pack(anchor="w",padx=22,pady=(18,0))
-tk.Label(root,text="Edicao local integrada | beta",fg="white",bg="#171717").pack(anchor="w",padx=24)
+tk.Label(root,text="Edicao visual integrada | beta",fg="white",bg="#171717").pack(anchor="w",padx=24)
 panel=ttk.Frame(root,padding=14);panel.pack(fill="x",padx=20,pady=14);panel.columnconfigure(1,weight=1)
 for i,(name,var) in enumerate([("Video bruto",video),("Referencia",ref)]):
  ttk.Label(panel,text=name).grid(row=i,column=0,sticky="w")
  ttk.Entry(panel,textvariable=var).grid(row=i,column=1,sticky="ew",padx=8,pady=6)
  ttk.Button(panel,text="Selecionar",command=lambda v=var:pick(v)).grid(row=i,column=2)
-ttk.Checkbutton(panel,text="Profundidade na abertura (recorte local)",variable=depth).grid(row=2,column=1,sticky="w")
+ttk.Checkbutton(panel,text="Remover fundo nas cenas selecionadas (mais demorado)",variable=depth).grid(row=2,column=1,sticky="w")
 bar=ttk.Frame(root);bar.pack(fill="x",padx=20)
 for n,f in [("EDITAR AUTOMATICAMENTE",start),("Diagnostico",diagnose),("Videos prontos",outputs),("Logs",lambda:os.startfile(str(LOG))),("Parar",stop)]:ttk.Button(bar,text=n,command=f).pack(side="left",padx=3,pady=5)
 tk.Label(root,textvariable=status,fg="#B5E66B",bg="#171717").pack(anchor="w",padx=22,pady=8)
