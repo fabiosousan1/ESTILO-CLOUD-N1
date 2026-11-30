@@ -60,7 +60,7 @@ def diagnose():
   for m in ("faster_whisper","cv2","fontTools"):
    import importlib.util
    events.put(m+": "+("OK" if importlib.util.find_spec(m) else "ausente"))
-  for x in ("editor_n1_v14.py","autopilot_n1.py","retorno_n1.py","ponte_codex_n1.py"):
+  for x in ("editor_n1_v14.py","autopilot_n1.py","retorno_n1.py","ponte_codex_n1.py","remaker_pro_n1.py"):
    events.put(x+": "+("OK" if (BASE/x).is_file() else "ausente"))
   events.put("HyperFrames: "+("pasta encontrada" if HF.is_dir() else "ausente"))
  threading.Thread(target=work,daemon=True).start()
@@ -73,6 +73,25 @@ def edit():
  if not engine.is_file(): return messagebox.showerror("N1","Motor V14 ausente. Execute na pasta ponte-windows do projeto.")
  target=OUT/(src.stem+"_"+str(time.time_ns())+".mp4")
  launch("Edicao V14",[sys.executable,"-u",str(engine),str(src),str(target)],heavy=True)
+def remaker():
+ src=Path(video.get())
+ ref=Path(reference.get())
+ if not src.is_file() or not ref.is_file(): return messagebox.showwarning("N1","Selecione o video bruto e a referencia.")
+ if src.resolve()==ref.resolve(): return messagebox.showwarning("N1","Escolha arquivos diferentes.")
+ if shutil.disk_usage(DATA).free<3*1024**3: return messagebox.showwarning("N1","Libere pelo menos 3 GB.")
+ engine=BASE/"remaker_pro_n1.py"
+ if not engine.is_file(): return messagebox.showerror("N1","Motor REMAKER ausente.")
+ folder=DATA/"Transcricoes"
+ candidates=sorted(folder.glob("*.json"),key=lambda p:p.stat().st_mtime,reverse=True)
+ candidates=[p for p in candidates if p.name.startswith(src.stem+"_")]
+ if candidates and messagebox.askyesno("N1","Usar a transcricao salva deste video? Confira se corresponde ao mesmo arquivo."):
+  tr=candidates[0]
+ else:
+  f=filedialog.askopenfilename(initialdir=str(folder if folder.exists() else DATA),title="Selecione a transcricao JSON deste video",filetypes=[("JSON","*.json")])
+  if not f: return
+  tr=Path(f)
+ target=OUT/(src.stem+"_REMAKER_"+str(time.time_ns())+".mp4")
+ launch("REMAKER beta",[sys.executable,"-u",str(engine),str(src),str(ref),str(tr),str(target)],heavy=True)
 def transcript():
  src=Path(video.get())
  if not src.is_file(): return messagebox.showwarning("N1","Selecione um video.")
@@ -92,15 +111,15 @@ def close():
   messagebox.showwarning("N1","Encerre os servicos pela central antes de fechar.")
  else: root.destroy()
 tk.Label(root,text="N1 STUDIO",font=("Segoe UI",28,"bold"),bg="#171717",fg="#B5E66B").pack(anchor="w",padx=22,pady=(18,0))
-tk.Label(root,text="Central local V2 | logs em tempo real",bg="#171717",fg="#ddd").pack(anchor="w",padx=24)
+tk.Label(root,text="Central local V3 | REMAKER beta",bg="#171717",fg="#ddd").pack(anchor="w",padx=24)
 panel=ttk.Frame(root,padding=15); panel.pack(fill="x",padx=20,pady=12)
-for row,(label,var) in enumerate([("Video bruto",video),("Referencia (integracao pendente)",reference)]):
+for row,(label,var) in enumerate([("Video bruto",video),("Referencia (cores e ritmo)",reference)]):
  ttk.Label(panel,text=label).grid(row=row,column=0,sticky="w")
  ttk.Entry(panel,textvariable=var).grid(row=row,column=1,sticky="ew",padx=8,pady=5)
  ttk.Button(panel,text="Selecionar",command=lambda v=var:pick(v)).grid(row=row,column=2)
 panel.columnconfigure(1,weight=1)
 bar=ttk.Frame(root); bar.pack(fill="x",padx=20)
-for text,fn in [("Diagnostico",diagnose),("Transcrever",transcript),("Editar V14",edit),("Autopilot",autopilot),("Prontos",lambda:open_folder(OUT)),("Logs",lambda:open_folder(LOG)),("Parar",stop)]:
+for text,fn in [("Diagnostico",diagnose),("Transcrever",transcript),("REMAKER PRO beta",remaker),("Autopilot",autopilot),("Prontos",lambda:open_folder(OUT)),("Logs",lambda:open_folder(LOG)),("Parar",stop)]:
  ttk.Button(bar,text=text,command=fn).pack(side="left",padx=2)
 active=tk.StringVar(value="Ativos: nenhum")
 tk.Label(root,textvariable=active,bg="#171717",fg="#B5E66B").pack(anchor="w",padx=22,pady=8)
