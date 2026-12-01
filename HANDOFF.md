@@ -27,7 +27,11 @@
 - Testes executados: `node --test test/server.test.mjs` em Node 22.23.5: 12 passaram, 0 falharam. A OpenAI foi simulada.
 - Limitações: sem chamada real à OpenAI, sem execução da extensão e sem CI.
 - Bloqueios: o primeiro push retornou 403 até a instalação do GitHub App ser corrigida. Resolvido na segunda tentativa.
-- Próximo passo: ChatGPT revisa o PR #1. Nenhum merge nem publicação em produção sem aprovação humana.
+- Revisão do ChatGPT no PR #1: pediu verificar o caso keep-alive após 413, testar UTF-8 em chunks HTTP reais, avaliar CI e marcar testes com OpenAI real e extensão como pendentes.
+- Correções feitas no commit `c42cd22` do PR #1: resposta 413 com `Connection: close` (corrige ECONNRESET na requisição seguinte) e teste HTTP com UTF-8 dividido em chunks reais. Comentário de resposta publicado no PR #1.
+- Testes: `node --test test/server.test.mjs` em Node 22.23.5, 14 passaram, 0 falharam. A OpenAI foi simulada.
+- Pendências: CI não adicionado; chamada real à OpenAI e execução da extensão no Chrome continuam pendentes e impedem afirmar prontidão de produção.
+- Próximo passo: ChatGPT revisa novamente o PR #1. Nenhum merge nem publicação em produção sem aprovação humana.
 
 ## Regras de passagem
 - Cada agente informa: autor, data, objetivo, arquivos alterados, testes executados, resultado, bloqueios e próximo passo.
