@@ -83,9 +83,12 @@ EDIT_FOLDER=Path.home()/"Downloads"/"ESTILO_N1_Editados"
 EDIT_FOLDER.mkdir(parents=True,exist_ok=True)
 edit_state={"running":False,"finished":False,"error":"","output":"","clips":0}
 edit_lock=threading.Lock()
-def edit_worker(source):
+def edit_worker(source, engine="basic"):
     try:
-        from editor_n1 import edit
+        if engine == "remotion":
+            from editor_remotion_n1 import edit
+        else:
+            from editor_n1 import edit
         target=EDIT_FOLDER/("editado_"+str(int(__import__("time").time()))+".mp4")
         result=edit(source,target,subtitle=True)
         with edit_lock: edit_state.update(running=False,finished=True,error="",output=str(target),clips=result["clips"])
@@ -97,6 +100,11 @@ def edit_worker(source):
 
 class EditorHandler(Handler):
     def do_GET(self):
+        if self.path=="/edit-capabilities":
+            if not self.allowed():return self.reply(403,{"error":"Origem não autorizada"})
+            root=Path(__file__).resolve().parent/"remotion"
+            ready=bool(shutil.which("node") and (root/"node_modules"/"@remotion"/"renderer"/"package.json").is_file())
+            return self.reply(200,{"basic":True,"remotion":ready})
         if self.path=="/edit-status":
             if not self.allowed():return self.reply(403,{"error":"Origem não autorizada"})
             with edit_lock: snapshot=dict(edit_state)
@@ -146,7 +154,8 @@ class EditorHandler(Handler):
                     return self.reply(200,{"ok":True,"file":str(target)})
                 finally:temp.unlink(missing_ok=True)
             except Exception as exc:return self.reply(400,{"error":str(exc)})
-        if self.path!="/edit":return super().do_POST()
+        if self.path not in ("/edit","/edit?engine=remotion"):return super().do_POST()
+        engine="remotion" if self.path.endswith("=remotion") else "basic"
         if not self.allowed():return self.reply(403,{"error":"Origem não autorizada"})
         if self.headers.get("Content-Type","").split(";")[0]!="video/mp4":
             return self.reply(415,{"error":"Envie um vídeo MP4"})
@@ -164,7 +173,7 @@ class EditorHandler(Handler):
                     chunk=self.rfile.read(min(1024*1024,remaining))
                     if not chunk:raise ValueError("Upload incompleto")
                     out.write(chunk);remaining-=len(chunk)
-            threading.Thread(target=edit_worker,args=(source,),daemon=True).start()
+            threading.Thread(target=edit_worker,args=(source,engine),daemon=True).start()
             return self.reply(202,{"ok":True,"message":"Edição iniciada"})
         except Exception as exc:
             source.unlink(missing_ok=True)
@@ -174,6 +183,6 @@ class EditorHandler(Handler):
 if __name__=="__main__":
     print("ESTILO CLOUD N1 | Ponte local")
     print("Pasta:",FOLDER)
-    print("Abra https://fabiosousan1.github.io/ESTILO-CLOUD-N1/")
+    print("Abra https://fabiosousan1.github.io/remake-vision/")
     print("Mantenha esta janela aberta durante os downloads.")
     ThreadingHTTPServer((HOST,PORT),EditorHandler).serve_forever()
