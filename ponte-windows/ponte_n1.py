@@ -35,7 +35,9 @@ def worker(urls):
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args): pass
     def headers_cors(self):
-        self.send_header("Access-Control-Allow-Origin",ORIGIN)
+        origin = self.headers.get("Origin")
+        if origin in (ORIGIN, "https://fabiosousan1.github.io", "http://127.0.0.1:8080"):
+            self.send_header("Access-Control-Allow-Origin", origin)
         self.send_header("Vary","Origin")
         self.send_header("Access-Control-Allow-Methods","GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers","Content-Type, X-Video-Name")
@@ -48,7 +50,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length",str(len(data)))
         self.end_headers();self.wfile.write(data)
     def allowed(self):
-        return self.headers.get("Origin")==ORIGIN
+        return self.headers.get("Origin") in (ORIGIN, "https://fabiosousan1.github.io", "http://127.0.0.1:8080")
     def do_OPTIONS(self):
         if not self.allowed():return self.reply(403,{"error":"Origem não autorizada"})
         self.send_response(204);self.headers_cors();self.end_headers()
