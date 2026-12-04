@@ -19,6 +19,23 @@ def edit(source, target, subtitle=True):
             "-r","30","-c:v","libx264","-preset","veryfast","-c:a","aac",str(base)],check=True)
         words = transcribe(base,"tiny") if subtitle else []
         plan = {"duration":duration(base),"words":[{"start":a,"end":b,"text":w} for a,b,w in words if w and b>a]}
+        # Primeira etapa: movimentos e títulos guiados pelas frases, sem depender de assets externos.
+        scenes = []
+        group = []
+        for word in plan["words"]:
+            if group and (word["start"]-group[-1]["end"] > .5 or word["end"]-group[0]["start"] > 3.5 or len(group)>=9):
+                scenes.append(group)
+                group = []
+            group.append(word)
+        if group:
+            scenes.append(group)
+        plan["style"] = "premium"
+        plan["scenes"] = [
+            {"start": g[0]["start"], "end": min(plan["duration"], g[-1]["end"]+.1),
+             "zoom": 1.09 if i%3==0 else 1.04 if i%3==1 else 1.0,
+             **({"title": " ".join(w["text"] for w in g[:3])} if i%4==0 and len(g)>=3 else {})}
+            for i,g in enumerate(scenes)
+        ]
         manifest = tmp / "plan.json"
         manifest.write_text(json.dumps(plan,ensure_ascii=False),encoding="utf-8")
         result = tmp / "render.mp4"
