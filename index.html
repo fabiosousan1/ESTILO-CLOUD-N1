@@ -61,7 +61,6 @@ let editBusy=false, editChecking=false, editTimer=null, editKnown=false, editSub
 const resultButton=$('edit-result'), startButton=$('edit-start');let previewURL, previewKey=null, previewLoading=false;
 function clearPreview(){const v=$('edited-preview');v.pause();v.removeAttribute('src');v.load();v.hidden=true;$('ready-placeholder').hidden=false;if(previewURL)URL.revokeObjectURL(previewURL);previewURL=null;previewKey=null}
 async function loadPreview(key){if(previewLoading||previewKey===key)return;previewLoading=true;try{const r=await fetch(BRIDGE_URL+'/edit-result',{cache:'no-store'});if(!r.ok)throw Error('Vídeo indisponível');const blob=await r.blob();if(!blob.size)throw Error('Vídeo vazio');clearPreview();previewURL=URL.createObjectURL(blob);const v=$('edited-preview');v.src=previewURL;v.hidden=false;$('ready-placeholder').hidden=true;previewKey=key}catch(e){$('ready-placeholder').textContent='Não foi possível carregar o vídeo. Tentando novamente.'}finally{previewLoading=false}}
-const checkButton=document.createElement('button');checkButton.type='button';checkButton.className='secondary';checkButton.textContent='Consultar edição / recuperar vídeo';resultButton.after(checkButton);
 function scheduleEdit(){clearTimeout(editTimer);editTimer=setTimeout(checkEdit,5000)}
 async function checkEdit(){
  if(editChecking||editSubmitting||editDownloading){scheduleEdit();return}
@@ -77,7 +76,6 @@ async function checkEdit(){
  }catch(err){editKnown=false;startButton.disabled=true;resultButton.style.display='none';editStatus('Conexão temporariamente indisponível. Tentando reconectar automaticamente. Não envie o vídeo novamente.')}
  finally{editChecking=false;scheduleEdit()}
 }
-checkButton.onclick=()=>{clearTimeout(editTimer);checkEdit()};
 resultButton.onclick=async()=>{
  if(editDownloading)return;
  editDownloading=true;resultButton.disabled=true;startButton.disabled=true;
@@ -92,7 +90,7 @@ resultButton.onclick=async()=>{
  const blob=await response.blob();if(!blob.size||!blob.type.startsWith('video/mp4'))throw Error('Resposta não contém um MP4 válido');
  if(handle){const w=await handle.createWritable();await w.write(blob);await w.close();editStatus('Vídeo salvo na pasta escolhida.')}
  else{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Remake_Vision_editado.mp4';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);editStatus('Download solicitado. Confira a pasta Downloads.')}
- }catch(e){editStatus('Falha ao salvar: '+e.message+'. Use Consultar edição para tentar novamente.')}
+ }catch(e){editStatus('Falha ao salvar: '+e.message+'. Tente baixar novamente.')}
  finally{editDownloading=false;resultButton.disabled=false;startButton.disabled=editBusy||!editKnown;scheduleEdit()}
 };
 startButton.onclick=async()=>{
