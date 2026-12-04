@@ -47,45 +47,57 @@ refreshBridgeConnection();setInterval(()=>{if(!document.hidden)refreshBridgeConn
 $('bridge-download').onclick=async()=>{const urls=items.map(x=>x.url).filter(x=>{try{const u=new URL(x);return ['pinterest.com','www.pinterest.com','br.pinterest.com'].includes(u.hostname)&&/^\/pin\/\d+\/?$/.test(u.pathname)}catch{return false}});if(!urls.length){bridgeStatus('Nenhum link individual de Pin do Pinterest disponível.');return}if(urls.length>30){bridgeStatus('Limite de 30 Pins por lote. Exporte o TXT ou reduza a lista.');return}if(!confirm('Baixar '+urls.length+' Pins para Downloads/ESTILO_N1_Referencias? Use apenas vídeos que você tem direito de baixar.'))return;try{const data=await bridgeRequest('/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({urls})});bridgeStatus('Download iniciado: '+data.accepted+' Pins. Pasta: '+data.folder);let tries=0;const timer=setInterval(async()=>{if(++tries>180){clearInterval(timer);bridgeStatus('Consulta encerrada. Verifique a janela da Ponte N1.');return}try{const st=await bridgeRequest('/status');bridgeStatus(st.running?'Baixando '+st.done+'/'+st.total+' | '+st.current:'Concluído: '+st.done+'/'+st.total+' | Erros: '+st.errors.length+' | Pasta: '+st.folder);if(!st.running)clearInterval(timer)}catch{clearInterval(timer);bridgeStatus('Conexão perdida. Confira a Ponte N1 no Windows.')}},3000)}catch(e){bridgeStatus('Não foi possível iniciar. Abra a Ponte N1 no Windows. A conexão será detectada automaticamente. '+e.message)}};
 
 const editStatus=t=>$('edit-status').textContent=t;
-$('edit-result').onclick=async()=>{
- const button=$('edit-result');button.disabled=true;$('edit-start').disabled=true;
+let editBusy=false, editChecking=false, editTimer=null, editKnown=false, editSubmitting=false, editDownloading=false;
+const resultButton=$('edit-result'), startButton=$('edit-start');
+const checkButton=document.createElement('button');checkButton.type='button';checkButton.className='secondary';checkButton.textContent='Consultar edição / recuperar vídeo';resultButton.after(checkButton);
+function scheduleEdit(){clearTimeout(editTimer);editTimer=setTimeout(checkEdit,5000)}
+async function checkEdit(){
+ if(editChecking||editSubmitting||editDownloading){scheduleEdit();return}
+ editChecking=true;
+ try{
+ const st=await bridgeRequest('/edit-status');
+ editKnown=true;editBusy=Boolean(st.running);startButton.disabled=editBusy;
+ resultButton.style.display=(!st.running&&st.finished&&!st.error&&st.output)?'inline-block':'none';
+ if(st.running)editStatus('Edição em andamento. Acompanhando automaticamente.');
+ else if(st.error)editStatus('Erro na edição: '+st.error);
+ else if(st.finished&&st.output)editStatus('Vídeo pronto! Clique em Baixar MP4 editado.');
+ else editStatus('Selecione um vídeo MP4 para iniciar.');
+ }catch(err){editKnown=false;startButton.disabled=true;resultButton.style.display='none';editStatus('Conexão temporariamente indisponível. Tentando reconectar automaticamente. Não envie o vídeo novamente.')}
+ finally{editChecking=false;scheduleEdit()}
+}
+checkButton.onclick=()=>{clearTimeout(editTimer);checkEdit()};
+resultButton.onclick=async()=>{
+ if(editDownloading)return;
+ editDownloading=true;resultButton.disabled=true;startButton.disabled=true;
+ let handle=null;
+ try{
+ if(typeof window.showSaveFilePicker==='function'){
+ try{handle=await window.showSaveFilePicker({suggestedName:'Remake_Vision_editado.mp4',types:[{description:'Vídeo MP4',accept:{'video/mp4':['.mp4']}}]})}catch(e){if(e.name==='AbortError'){editStatus('Salvamento cancelado.');return}if(!['SecurityError','NotSupportedError'].includes(e.name))throw e}
+ }
  editStatus('Baixando vídeo editado...');
- try{
-  const response=await fetch(BRIDGE_URL+'/edit-result',{mode:'cors',cache:'no-store'});
-  if(!response.ok){const data=await response.json();throw Error(data.error||'Falha no download')}
-  const blob=await response.blob();
-  if(!blob.size||!blob.type.startsWith('video/mp4'))throw Error('Resposta não contém um MP4 válido');
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement('a');a.href=url;a.download='ESTILO_N1_editado.mp4';
-  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-  editStatus('Download solicitado. Confira a pasta Downloads.');
- }catch(err){editStatus('Falha ao baixar: '+err.message+'. Tente novamente sem fechar a ponte.')}
- finally{button.disabled=false;$('edit-start').disabled=false}
+ const response=await fetch(BRIDGE_URL+'/edit-result',{cache:'no-store'});
+ if(!response.ok)throw Error('Vídeo indisponível: '+response.status);
+ const blob=await response.blob();if(!blob.size||!blob.type.startsWith('video/mp4'))throw Error('Resposta não contém um MP4 válido');
+ if(handle){const w=await handle.createWritable();await w.write(blob);await w.close();editStatus('Vídeo salvo na pasta escolhida.')}
+ else{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='Remake_Vision_editado.mp4';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);editStatus('Download solicitado. Confira a pasta Downloads.')}
+ }catch(e){editStatus('Falha ao salvar: '+e.message+'. Use Consultar edição para tentar novamente.')}
+ finally{editDownloading=false;resultButton.disabled=false;startButton.disabled=editBusy||!editKnown;scheduleEdit()}
 };
-$('edit-start').onclick=async()=>{
- const file=$('edit-video').files[0];
- if(!file)return editStatus('Selecione um vídeo MP4 primeiro.');
+startButton.onclick=async()=>{
+ if(editBusy||editSubmitting||editDownloading||!editKnown)return;
+ const file=$('edit-video').files[0];if(!file)return editStatus('Selecione um vídeo MP4 primeiro.');
  if(file.size>250*1024*1024)return editStatus('O vídeo deve ter até 250 MB.');
- $('edit-start').disabled=true;$('edit-result').style.display='none';
- editStatus('Enviando vídeo para a Ponte Windows...');
+ editSubmitting=true;startButton.disabled=true;resultButton.style.display='none';editStatus('Enviando vídeo...');
  try{
-  const engine=$('edit-engine').value;if(engine==='remotion'){const cap=await bridgeRequest('/edit-capabilities');if(!cap.remotion)throw Error('Remotion ainda não instalado. Atualize a Ponte Windows e instale o módulo Remotion.');}const response=await fetch(BRIDGE_URL+(engine==='remotion'?'/edit?engine=remotion':'/edit'),{method:'POST',headers:{'Content-Type':'video/mp4'},body:file});
-  const data=await response.json();if(!response.ok)throw Error(data.error||'Falha no envio');
-  editStatus(engine==='remotion'?'Vídeo recebido. Renderizando com Remotion...':'Vídeo recebido. Cortando silêncios e criando legendas...');
-  let attempts=0;
-  const timer=setInterval(async()=>{
-   try{
-    if(++attempts>600){clearInterval(timer);$('edit-start').disabled=false;return editStatus('A edição está demorando. Confira a janela da Ponte Windows.')}
-    const st=await bridgeRequest('/edit-status');
-    if(st.finished){clearInterval(timer);$('edit-start').disabled=false;
-      if(st.error)return editStatus('Erro na edição: '+st.error);
-      editStatus('Vídeo pronto! '+st.clips+' trechos. Clique em Baixar MP4 editado.');
-      $('edit-result').style.display='inline-block';
-    }
-   }catch(err){clearInterval(timer);$('edit-start').disabled=false;editStatus('Não foi possível consultar a edição: '+err.message)}
-  },3000);
- }catch(err){$('edit-start').disabled=false;editStatus('Falha ao iniciar: '+err.message+'. Abra a Ponte Windows atualizada no notebook.')}
+ const engine=$('edit-engine').value;
+ if(engine==='remotion'){const cap=await bridgeRequest('/edit-capabilities');if(!cap.remotion)throw Error('Remotion ainda não instalado.')}
+ const response=await fetch(BRIDGE_URL+(engine==='remotion'?'/edit?engine=remotion':'/edit'),{method:'POST',headers:{'Content-Type':'video/mp4'},body:file});
+ const data=await response.json();if(!response.ok)throw Error(data.error||'Falha no envio');
+ editBusy=true;editStatus('Vídeo recebido. Edição em andamento.');
+ }catch(e){editStatus('Não foi possível confirmar o envio: '+e.message+'. Consultando o motor antes de permitir novo envio.')}
+ finally{editSubmitting=false;editKnown=false;scheduleEdit()}
 };
+startButton.disabled=true;checkEdit();window.addEventListener('focus',checkEdit);
 
 const DRIVE_FOLDER_ID='1YkEmrhKe1l-YSXXL-Uh337bH3JIVvwks';
 let driveToken=null,driveExpires=0,driveClient=null;
